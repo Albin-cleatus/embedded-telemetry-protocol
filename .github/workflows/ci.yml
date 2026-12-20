@@ -12,3 +12,4 @@ jobs:
           persist-credentials: false
       - run: make test
       - run: make sanitize
+      - run: make oracle

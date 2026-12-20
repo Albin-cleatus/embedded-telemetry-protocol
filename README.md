@@ -33,9 +33,10 @@ The parser bounds every copy. An overlong packet is discarded through the next z
 ```sh
 make test
 make sanitize
+make oracle
 ```
 
-The deterministic test bench exercises the published CRC check value, exact wire bytes, every payload length, randomized data, all 96 single-bit flips of the golden encoded frame body, lost delimiters, invalid lengths, overflow recovery and one million arbitrary input bytes. CI compiles with strict diagnostics, AddressSanitizer and UndefinedBehaviorSanitizer.
+The deterministic test bench exercises the published CRC check value, exact wire bytes, every payload length, randomized data, all 96 single-bit flips of the golden encoded frame body, lost delimiters, invalid lengths, overflow recovery and one million arbitrary input bytes. CI compiles with strict diagnostics, AddressSanitizer and UndefinedBehaviorSanitizer. The Linux-host oracle independently generates 10,000 reference frames with Python's CRC and a zero-split COBS encoder, then compares exact bytes and verifies five CRC-valid malformed headers, output preservation and recovery.
 
 ## Engineering evidence and limits
 

@@ -83,6 +83,30 @@ int main(void)
     assert(feed_wire(&parser, golden, sizeof golden, &output) == TELEMETRY_REJECTED);
     assert(feed_wire(&parser, golden, sizeof golden, &output) == TELEMETRY_FRAME);
 
+    /* Independent Python binascii.crc_hqx and zero-split COBS vectors.
+       Both malformed headers have valid CRCs, so CRC alone cannot reject them. */
+    const uint8_t bad_version[] = {6, 2, 0x42, 0x34, 0x12, 3, 2, 0xaa, 4, 0xbb, 0xd3, 0x2c, 0};
+    const uint8_t bad_length[] = {6, 1, 0x42, 0x34, 0x12, 4, 2, 0xaa, 4, 0xbb, 0x43, 0x66, 0};
+    telemetry_frame previous = output;
+    assert(feed_wire(&parser, bad_version, sizeof bad_version, &output) == TELEMETRY_REJECTED);
+    assert_equal(&previous, &output);
+    assert(feed_wire(&parser, bad_length, sizeof bad_length, &output) == TELEMETRY_REJECTED);
+    assert_equal(&previous, &output);
+
+    const uint8_t empty_golden[] = {2, 1, 1, 1, 1, 1, 3, 0xb0, 0x4b, 0};
+    const telemetry_frame empty = {0};
+    assert(telemetry_encode(&empty, wire, sizeof wire) == sizeof empty_golden);
+    assert(memcmp(wire, empty_golden, sizeof empty_golden) == 0);
+    assert(feed_wire(&parser, empty_golden, sizeof empty_golden, &output) == TELEMETRY_FRAME);
+    assert_equal(&empty, &output);
+
+    const uint8_t zeros_golden[] = {2, 1, 4, 0xff, 0xff, 3, 1, 1, 1, 3, 0x4d, 0xec, 0};
+    const telemetry_frame zeros = {.sequence = 0xffffu, .length = 3};
+    assert(telemetry_encode(&zeros, wire, sizeof wire) == sizeof zeros_golden);
+    assert(memcmp(wire, zeros_golden, sizeof zeros_golden) == 0);
+    assert(feed_wire(&parser, zeros_golden, sizeof zeros_golden, &output) == TELEMETRY_FRAME);
+    assert_equal(&zeros, &output);
+
     input.length = TELEMETRY_MAX_PAYLOAD;
     input.sequence = 0xffffu;
     memset(input.payload, 0, sizeof input.payload);
@@ -131,6 +155,6 @@ int main(void)
     (void)telemetry_feed(&parser, 0, &output);
     assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_FRAME);
     assert_equal(&input, &output);
-    puts("PASS: CRC/wire vectors, 96 single-bit corruptions, delimiter loss, 10000 round trips, 1000000 noise bytes, recovery");
+    puts("PASS: independent valid/malformed wire vectors, 96 single-bit corruptions, delimiter loss, 10000 round trips, 1000000 noise bytes, recovery");
     return 0;
 }
