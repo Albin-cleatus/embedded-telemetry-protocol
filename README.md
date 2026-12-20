@@ -1,5 +1,7 @@
 # Embedded telemetry framing
 
+[![C11 protocol verification](https://github.com/Albin-cleatus/trial-1/actions/workflows/ci.yml/badge.svg)](https://github.com/Albin-cleatus/trial-1/actions/workflows/ci.yml)
+
 A portable C11 binary transport for microcontroller-to-host telemetry over a byte stream such as UART. The library uses a fixed memory budget, CRC-16 error detection and delimiter-based framing with Consistent Overhead Byte Stuffing (COBS). There are no heap allocations, platform drivers or hidden global parser state.
 
 ## Protocol
@@ -38,3 +40,5 @@ The deterministic test bench exercises the published CRC check value, exact wire
 ## Engineering evidence and limits
 
 See [verification](docs/verification.md) for the executed checks. This is a host-verified protocol implementation. MCU stack usage, ISR timing, UART line error rates and electrical validation require a designated target board and bench equipment.
+
+Released under the [MIT License](LICENSE).
