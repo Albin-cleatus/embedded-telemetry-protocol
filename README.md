@@ -33,7 +33,7 @@ make test
 make sanitize
 ```
 
-The deterministic test bench exercises the published CRC check value, every payload length, randomized data, invalid lengths, corrupted frames, overflow recovery and one million arbitrary input bytes. CI compiles with strict diagnostics, AddressSanitizer and UndefinedBehaviorSanitizer.
+The deterministic test bench exercises the published CRC check value, exact wire bytes, every payload length, randomized data, all 96 single-bit flips of the golden encoded frame body, lost delimiters, invalid lengths, overflow recovery and one million arbitrary input bytes. CI compiles with strict diagnostics, AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ## Engineering evidence and limits
 

@@ -60,8 +60,40 @@ int main(void)
     assert_equal(&input, &output);
     assert(telemetry_encode(&input, wire, wire_length - 1) == 0);
     assert(telemetry_encode(NULL, wire, sizeof wire) == 0);
+    assert(telemetry_encode(&input, NULL, sizeof wire) == 0);
     input.length = TELEMETRY_MAX_PAYLOAD + 1;
     assert(telemetry_encode(&input, wire, sizeof wire) == 0);
+
+    /* Exhaustively flip each individual bit of this independent wire vector. */
+    for (size_t position = 0; position + 1 < sizeof golden; ++position) {
+        for (unsigned bit = 0; bit < 8; ++bit) {
+            memcpy(wire, golden, sizeof golden);
+            wire[position] ^= (uint8_t)(1u << bit);
+            for (size_t i = 0; i < sizeof golden; ++i) {
+                assert(telemetry_feed(&parser, wire[i], &output) != TELEMETRY_FRAME);
+            }
+            assert(feed_wire(&parser, golden, sizeof golden, &output) == TELEMETRY_FRAME);
+        }
+    }
+
+    /* A lost delimiter can destroy its adjacent frames; the next delimiter resyncs. */
+    for (size_t i = 0; i + 1 < sizeof golden; ++i) {
+        assert(telemetry_feed(&parser, golden[i], &output) == TELEMETRY_MORE);
+    }
+    assert(feed_wire(&parser, golden, sizeof golden, &output) == TELEMETRY_REJECTED);
+    assert(feed_wire(&parser, golden, sizeof golden, &output) == TELEMETRY_FRAME);
+
+    input.length = TELEMETRY_MAX_PAYLOAD;
+    input.sequence = 0xffffu;
+    memset(input.payload, 0, sizeof input.payload);
+    assert(telemetry_encode(&input, wire, sizeof wire) == sizeof wire);
+    assert(feed_wire(&parser, wire, sizeof wire, &output) == TELEMETRY_FRAME);
+    assert_equal(&input, &output);
+    memset(input.payload, 0xff, sizeof input.payload);
+    input.sequence = 0;
+    assert(telemetry_encode(&input, wire, sizeof wire) == sizeof wire);
+    assert(feed_wire(&parser, wire, sizeof wire, &output) == TELEMETRY_FRAME);
+    assert_equal(&input, &output);
 
     for (unsigned sample = 0; sample < 10000; ++sample) {
         input.type = (uint8_t)random_word();
@@ -99,6 +131,6 @@ int main(void)
     (void)telemetry_feed(&parser, 0, &output);
     assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_FRAME);
     assert_equal(&input, &output);
-    puts("PASS: CRC vector, 10000 round trips, length/corruption/overflow rejection, 1000000 noise bytes, recovery");
+    puts("PASS: CRC/wire vectors, 96 single-bit corruptions, delimiter loss, 10000 round trips, 1000000 noise bytes, recovery");
     return 0;
 }
