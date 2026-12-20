@@ -1,0 +1,9 @@
+name: C11 protocol verification
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test
+      - run: make sanitize

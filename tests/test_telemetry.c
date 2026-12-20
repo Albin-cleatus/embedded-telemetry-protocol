@@ -1,0 +1,104 @@
+#include "telemetry.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint32_t state = 0x5eed1234u;
+
+static uint32_t random_word(void)
+{
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return state;
+}
+
+static telemetry_result feed_wire(telemetry_parser *parser, const uint8_t *wire,
+                                  size_t size, telemetry_frame *out)
+{
+    telemetry_result result = TELEMETRY_MORE;
+    for (size_t i = 0; i < size; ++i) {
+        result = telemetry_feed(parser, wire[i], out);
+        if (i + 1 < size) {
+            assert(result == TELEMETRY_MORE);
+        }
+    }
+    return result;
+}
+
+static void assert_equal(const telemetry_frame *a, const telemetry_frame *b)
+{
+    assert(a->type == b->type);
+    assert(a->sequence == b->sequence);
+    assert(a->length == b->length);
+    assert(memcmp(a->payload, b->payload, a->length) == 0);
+}
+
+int main(void)
+{
+    assert(telemetry_crc16((const uint8_t *)"123456789", 9) == 0x29b1u);
+    telemetry_parser parser;
+    telemetry_parser_init(&parser);
+    telemetry_frame output = {0};
+    assert(telemetry_feed(&parser, 0, &output) == TELEMETRY_MORE);
+
+    uint8_t wire[TELEMETRY_WIRE_MAX];
+    telemetry_frame input = {0};
+    /* Cross-check independent golden wire vector (CRC-16/CCITT-FALSE). */
+    input.type = 0x42;
+    input.sequence = 0x1234;
+    input.length = 3;
+    input.payload[0] = 0xaa;
+    input.payload[1] = 0;
+    input.payload[2] = 0xbb;
+    size_t wire_length = telemetry_encode(&input, wire, sizeof wire);
+    const uint8_t golden[] = {6, 1, 0x42, 0x34, 0x12, 3, 2, 0xaa, 4, 0xbb, 0x97, 1, 0};
+    assert(wire_length == sizeof golden);
+    assert(memcmp(wire, golden, sizeof golden) == 0);
+    assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_FRAME);
+    assert_equal(&input, &output);
+    assert(telemetry_encode(&input, wire, wire_length - 1) == 0);
+    assert(telemetry_encode(NULL, wire, sizeof wire) == 0);
+    input.length = TELEMETRY_MAX_PAYLOAD + 1;
+    assert(telemetry_encode(&input, wire, sizeof wire) == 0);
+
+    for (unsigned sample = 0; sample < 10000; ++sample) {
+        input.type = (uint8_t)random_word();
+        input.sequence = (uint16_t)random_word();
+        input.length = (uint16_t)(sample % (TELEMETRY_MAX_PAYLOAD + 1u));
+        for (size_t i = 0; i < input.length; ++i) {
+            input.payload[i] = (uint8_t)random_word();
+        }
+        wire_length = telemetry_encode(&input, wire, sizeof wire);
+        assert(wire_length == 10u + input.length);
+        assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_FRAME);
+        assert_equal(&input, &output);
+    }
+
+    /* One corrupted nonzero byte must not deliver a stale or damaged frame. */
+    wire[2] ^= 0x80u;
+    assert(wire[2] != 0);
+    telemetry_frame saved = output;
+    assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_REJECTED);
+    assert_equal(&saved, &output);
+    wire_length = telemetry_encode(&input, wire, sizeof wire);
+    for (size_t i = 0; i < TELEMETRY_ENCODED_MAX + 20u; ++i) {
+        assert(telemetry_feed(&parser, 0x11, &output) == TELEMETRY_MORE);
+    }
+    assert(telemetry_feed(&parser, 0, &output) == TELEMETRY_REJECTED);
+    assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_FRAME);
+    assert_equal(&input, &output);
+
+    const uint8_t invalid[] = {5, 1, 0};
+    assert(feed_wire(&parser, invalid, sizeof invalid, &output) == TELEMETRY_REJECTED);
+    /* Arbitrary byte streams exercise bounds and recovery under sanitizers. */
+    for (unsigned i = 0; i < 1000000; ++i) {
+        (void)telemetry_feed(&parser, (uint8_t)random_word(), &output);
+    }
+    (void)telemetry_feed(&parser, 0, &output);
+    assert(feed_wire(&parser, wire, wire_length, &output) == TELEMETRY_FRAME);
+    assert_equal(&input, &output);
+    puts("PASS: CRC vector, 10000 round trips, length/corruption/overflow rejection, 1000000 noise bytes, recovery");
+    return 0;
+}

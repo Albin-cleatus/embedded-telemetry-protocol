@@ -1,0 +1,40 @@
+# Embedded telemetry framing
+
+A portable C11 binary transport for microcontroller-to-host telemetry over a byte stream such as UART. The library uses a fixed memory budget, CRC-16 error detection and delimiter-based framing with Consistent Overhead Byte Stuffing (COBS). There are no heap allocations, platform drivers or hidden global parser state.
+
+## Protocol
+
+All multi-byte values are little-endian. The raw body is transformed by COBS and a zero delimiter is appended.
+
+| Field | Bytes | Meaning |
+| --- | ---: | --- |
+| Version | 1 | Always 1 |
+| Type | 1 | Application-defined message type |
+| Sequence | 2 | Caller-managed counter (wraps at 65535) |
+| Length | 2 | Payload length, 0–128 |
+| Payload | 0–128 | Opaque application data |
+| CRC | 2 | CRC-16/CCITT-FALSE of preceding fields (poly 0x1021, initial 0xffff, no reflection or final XOR) |
+
+Wire length is exactly 10 + payload length bytes, maximum 138. At 115200 baud with 8N1, a maximum-size packet occupies approximately 12 ms of line time. A zero in a payload cannot terminate a frame. Sequence policy, acknowledgements, authentication and retransmission are left to the application.
+
+## Integration
+
+1. Compile `src/telemetry.c` and include `include/telemetry.h`.
+2. Initialize one `telemetry_parser` per stream.
+3. Call `telemetry_encode` with a frame, a separate output buffer and its capacity. Transmit the returned number of bytes if nonzero.
+4. Feed bytes into `telemetry_feed` from a single consumer (e.g. a task draining an ISR-owned UART ring). Use output only on `TELEMETRY_FRAME`; rejected input leaves it intact.
+
+The parser bounds every copy. An overlong packet is discarded through the next zero delimiter. A truncated or malformed packet is rejected at its delimiter; a following intact packet is independently decoded. CRC detects accidental corruption and is not a security primitive. The API requires valid parser/output pointers and a valid input buffer for nonzero CRC lengths.
+
+## Reproduce
+
+```sh
+make test
+make sanitize
+```
+
+The deterministic test bench exercises the published CRC check value, every payload length, randomized data, invalid lengths, corrupted frames, overflow recovery and one million arbitrary input bytes. CI compiles with strict diagnostics, AddressSanitizer and UndefinedBehaviorSanitizer.
+
+## Engineering evidence and limits
+
+See [verification](docs/verification.md) for the executed checks. This is a host-verified protocol implementation. MCU stack usage, ISR timing, UART line error rates and electrical validation require a designated target board and bench equipment.
