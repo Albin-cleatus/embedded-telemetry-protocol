@@ -34,9 +34,21 @@ The parser bounds every copy. An overlong packet is discarded through the next z
 make test
 make sanitize
 make oracle
+make capture-test
 ```
 
 The deterministic test bench exercises the published CRC check value, exact wire bytes, every payload length, randomized data, all 96 single-bit flips of the golden encoded frame body, lost delimiters, invalid lengths, overflow recovery and one million arbitrary input bytes. CI compiles with strict diagnostics, AddressSanitizer and UndefinedBehaviorSanitizer. The Linux-host oracle independently generates 10,000 reference frames with Python's CRC and a zero-split COBS encoder, then compares exact bytes and verifies five CRC-valid malformed headers, output preservation and recovery.
+
+## Inspect binary UART captures
+
+Build the host-side C11 decoder and supply the raw bytes saved by a serial capture tool:
+
+```sh
+make build/decode_capture
+./build/decode_capture capture.bin > frames.csv
+```
+
+The CSV contains `type,sequence,length,payload_hex` for every verified frame. Hexadecimal payloads preserve arbitrary binary bytes. The decoder reports accepted and rejected counts on standard error, resumes at delimiters after malformed frames, and reports a truncated final frame. Exit status is 0 for a clean capture, 1 for usage or I/O failure, and 2 for a capture containing rejected frames. Verified rows remain available when the capture contains corruption. The example reads a file rather than opening a UART, so no serial driver or board is required.
 
 ## Engineering evidence and limits
 
