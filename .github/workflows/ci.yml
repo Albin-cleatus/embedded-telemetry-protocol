@@ -14,3 +14,12 @@ jobs:
       - run: make sanitize
       - run: make oracle
       - run: make capture-test
+  basys3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y iverilog yosys
+      - run: make fpga-test fpga-synth
