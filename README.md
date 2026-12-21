@@ -1,6 +1,6 @@
 # Embedded telemetry framing
 
-[![C11 protocol verification](https://github.com/Albin-cleatus/trial-1/actions/workflows/ci.yml/badge.svg)](https://github.com/Albin-cleatus/trial-1/actions/workflows/ci.yml)
+[![C11 protocol verification](https://github.com/Albin-cleatus/embedded-telemetry-protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/Albin-cleatus/embedded-telemetry-protocol/actions/workflows/ci.yml)
 
 A portable C11 binary transport for microcontroller-to-host telemetry over a byte stream such as UART. The library uses a fixed memory budget, CRC-16 error detection and delimiter-based framing with Consistent Overhead Byte Stuffing (COBS). There are no heap allocations, platform drivers or hidden global parser state.
 
