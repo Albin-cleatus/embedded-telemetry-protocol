@@ -19,7 +19,7 @@ module telemetry_uart_peer_tb;
                 $fatal(1, "bad LED status during transmission");
             for (bit_index = 0; bit_index < 8; bit_index = bit_index+1) begin
                 repeat(BIT_CYCLES) @(posedge clk); #1;
-                if (tx !== 1'b0 && tx !== 1'b1) $fatal(1, "unknown UART bit");
+                if (tx !== 1'b0 && tx !== 1'b1) $fatal(1, "unknown UART bit=%b bit_index=%0d time=%0t index=%0d remaining=%0d shifter=%b data=%b", tx, bit_index, $time, dut.index, dut.transmitter.remaining, dut.transmitter.shifter, dut.data);
                 value[bit_index] = tx;
             end
             repeat(BIT_CYCLES) @(posedge clk); #1;
